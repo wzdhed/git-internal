@@ -814,17 +814,17 @@ pub fn pack_stats<P: AsRef<Path>>(path: P) -> Result<PackStats, GitError> {
             "Failed to open pack file {:?}: {err}",
             path.as_ref()
         ))
-    })?; //和unwrap不同，失败返回错误，程序不崩
+    })?;
 
     let mut reader = BufReader::new(f);
     let mut pack = Pack::new(None, None, None, true);
     let stats = Arc::new(Mutex::new(PackStats::default()));
-    let stats_2 = Arc::clone(&stats); //克隆一份给子线程
+    let stats_for_cb = Arc::clone(&stats);
 
     pack.decode(
         &mut reader,
         move |entry| {
-            let mut s = stats_2.lock().unwrap();
+            let mut s = stats_for_cb.lock().unwrap();
             s.total += 1;
             if entry.meta.is_delta == Some(true) {
                 s.deltas += 1;
@@ -839,7 +839,6 @@ pub fn pack_stats<P: AsRef<Path>>(path: P) -> Result<PackStats, GitError> {
         },
         None::<fn(ObjectHash)>,
     )?;
-    //从stats中拿到PackStats
     let result = Arc::try_unwrap(stats).unwrap().into_inner().unwrap();
     Ok(result)
 }
